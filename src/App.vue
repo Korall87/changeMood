@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import MoodPicker from "./components/MoodPicker.vue";
 import Playlist from "./components/Playlist.vue";
 import { createPlaylist, moods } from "./data/moods.js";
@@ -9,6 +9,7 @@ const toMood = ref("calm");
 const playlist = ref([]);
 const activeIndex = ref(0);
 const uploadedTracks = ref([]);
+const uploadMood = ref("fear");
 const bundledTracks = ref([]);
 const playlistPlayer = ref(null);
 const musicReady = ref(false);
@@ -24,7 +25,7 @@ const currentMood = computed(() => {
 });
 const missingMusic = computed(() =>
   moods.filter(
-    (mood) => !bundledTracks.value.some((track) => track.mood === mood.id),
+    (mood) => ![...bundledTracks.value, ...uploadedTracks.value].some((track) => track.mood === mood.id),
   ),
 );
 
@@ -84,43 +85,26 @@ function findMp3Start(bytes) {
   return -1;
 }
 
-function makePlaylist() {
+async function makePlaylist() {
   const route = createPlaylist(fromMood.value, toMood.value);
   if (!route.length) {
     selectionHint.value =
       "Выбери разные настроения для начала и конца маршрута.";
     return;
   }
-  const routeMoods = route
-    .map((track) => track.mood)
-    .filter((mood, index, path) => index === 0 || mood !== path[index - 1]);
-
-  if (uploadedTracks.value.length >= routeMoods.length) {
-    playlist.value = routeMoods.map((mood, index) => {
-      const track = uploadedTracks.value[index];
-      return {
-        ...track,
-        mood,
-        cover: moods.find((item) => item.id === mood).cover,
-      };
-    });
-  } else if (bundledTracks.value.length) {
-    const availableRoute = routeMoods
-      .map((mood) => bundledTracks.value.find((track) => track.mood === mood))
-      .filter(Boolean);
-    playlist.value = availableRoute.length
-      ? availableRoute
-      : route.map((track) => ({
-          ...track,
-          cover: moods.find((mood) => mood.id === track.mood).cover,
-        }));
-  } else {
-    playlist.value = route.map((track) => ({
-      ...track,
-      cover: moods.find((mood) => mood.id === track.mood).cover,
-    }));
-  }
+  playlist.value = route.map((track) => ({
+    ...track,
+    ...uploadedTracks.value.find((item) => item.mood === track.mood)
+      ?? bundledTracks.value.find((item) => item.mood === track.mood),
+    cover: moods.find((mood) => mood.id === track.mood).cover,
+  }));
   activeIndex.value = 0;
+  await nextTick();
+  playlistPlayer.value?.resetPlayer();
+  const missing = playlist.value.filter((track) => !track.url);
+  selectionHint.value = missing.length
+    ? `Для маршрута нужны файлы: ${missing.map((track) => `public/music/${track.mood}/track-01.mp3`).join(", ")}. Добавь их или выбери свои треки.`
+    : "";
   if (playlist.value[0]?.url)
     playlistPlayer.value?.playTrack(playlist.value[0], 0);
 }
@@ -170,13 +154,16 @@ onMounted(async () => {
 });
 
 function addAudioFiles(event) {
-  const files = Array.from(event.target.files || []);
-  for (const track of uploadedTracks.value) URL.revokeObjectURL(track.url);
-  uploadedTracks.value = files.map((file) => ({
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const previous = uploadedTracks.value.find((track) => track.mood === uploadMood.value);
+  if (previous) URL.revokeObjectURL(previous.url);
+  uploadedTracks.value = [...uploadedTracks.value.filter((track) => track.mood !== uploadMood.value), {
     title: file.name.replace(/\.[^.]+$/, ""),
     artist: "Ваш файл",
+    mood: uploadMood.value,
     url: URL.createObjectURL(file),
-  }));
+  }];
   event.target.value = "";
   if (playlist.value.length) makePlaylist();
 }
@@ -250,10 +237,18 @@ onUnmounted(() => {
             {{ musicReady ? "Составить мой плейлист" : "Проверяем музыку…" }}
             <span aria-hidden="true">↗</span>
           </button>
-          <p class="upload-note">
-            Выбери аудиофайлы на устройстве — они останутся у тебя и будут
-            играть прямо на сайте.
-          </p>
+          <div class="upload-controls">
+            <label>Настроение трека
+              <select v-model="uploadMood">
+                <option v-for="mood in moods" :key="mood.id" :value="mood.id">{{ mood.label }}</option>
+              </select>
+            </label>
+            <label class="upload-button">
+              Добавить свой трек
+              <input type="file" accept="audio/*,.mp3" @change="addAudioFiles" />
+            </label>
+          </div>
+          <p class="upload-note">Файл остаётся на устройстве и доступен до обновления страницы.</p>
           <p v-if="musicReady && missingMusic.length" class="music-warning">
             Не удалось распознать MP3 для настроения:
             {{ missingMusic.map((mood) => mood.label).join(", ") }}. Проверь имя

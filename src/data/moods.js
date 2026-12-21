@@ -1,5 +1,14 @@
 export const moods = [
   {
+    id: "fear",
+    label: "Страх",
+    emoji: "😨",
+    a: "#292438",
+    b: "#46384f",
+    glow: "#a794b6",
+    cover: ["#796789", "#3d304b"],
+  },
+  {
     id: "sad",
     label: "Грустный",
     emoji: "☁️",
@@ -29,12 +38,13 @@ export const moods = [
 ];
 
 export const songs = {
+  fear: { title: "Страх · трек 1", artist: "Локальная музыка", mood: "fear" },
   sad: { title: "Holocene", artist: "Bon Iver", mood: "sad" },
   calm: { title: "Sunset Lover", artist: "Petit Biscuit", mood: "calm" },
   excited: { title: "Intro", artist: "The xx", mood: "excited" },
 };
 
-const moodOrder = ["sad", "calm", "excited"];
+const moodOrder = ["fear", "sad", "calm", "excited"];
 
 export function createPlaylist(fromMood, toMood) {
   const startIndex = moodOrder.indexOf(fromMood);
