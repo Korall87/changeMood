@@ -14,7 +14,7 @@ function sharedMusicDirectory() {
     configResolved(config) {
       source = resolve(config.publicDir, 'music')
       destination = resolve(config.root, config.build.outDir, 'music')
-      standalone = config.mode === 'vercel' || Boolean(process.env.VERCEL)
+      standalone = config.mode !== 'shared-music' || Boolean(process.env.VERCEL)
       if (source === destination) throw new Error('Music source and output must differ')
     },
     buildStart() {
@@ -26,7 +26,7 @@ function sharedMusicDirectory() {
       }
     },
     closeBundle() {
-      // Vercel deploys dist independently of the source tree.
+      // Hosting needs the actual files in dist. Links are for local builds only.
       if (standalone) return
       // Vite copies public files into dist. Replace that generated copy with a link.
       rmSync(destination, { recursive: true, force: true })
