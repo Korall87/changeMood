@@ -6,6 +6,7 @@ import { dirname, relative, resolve } from 'node:path'
 function sharedMusicDirectory() {
   let source
   let destination
+  let standalone
 
   return {
     name: 'shared-music-directory',
@@ -13,6 +14,7 @@ function sharedMusicDirectory() {
     configResolved(config) {
       source = resolve(config.publicDir, 'music')
       destination = resolve(config.root, config.build.outDir, 'music')
+      standalone = config.mode === 'vercel' || Boolean(process.env.VERCEL)
       if (source === destination) throw new Error('Music source and output must differ')
     },
     buildStart() {
@@ -24,6 +26,8 @@ function sharedMusicDirectory() {
       }
     },
     closeBundle() {
+      // Vercel deploys dist independently of the source tree.
+      if (standalone) return
       // Vite copies public files into dist. Replace that generated copy with a link.
       rmSync(destination, { recursive: true, force: true })
       const target = process.platform === 'win32'
