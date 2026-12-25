@@ -28,7 +28,7 @@ export const moods = [
   },
   {
     id: "excited",
-    label: "Взволнованный",
+    label: "Бодрый",
     emoji: "⚡",
     a: "#482b30",
     b: "#773e3b",
